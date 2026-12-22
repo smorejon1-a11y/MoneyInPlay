@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Money in play</title>
-<meta name="claude:search" content="A simple money app for a teenager paid every two weeks. Bills come out first, then four sliders split the rest between Emergency, Future, Investing and Fun, and each slider shows how much sooner or later every goal finishes. Progress rings, a stacked savings chart, one-tap plans, paycheck and spending buttons. Clean light look in green and orange, with a green header card, quick action tiles, a goal list with round icons and a floating pill menu. Opens with a short falling-money intro and a first-time walkthrough. Also known as a budget planner, savings goal tracker or bucket budgeting app.">
+<meta name="claude:search" content="A simple money app for a teenager paid by the hour. Bills come out first, then four sliders split the rest between Emergency, Future, Investing and Fun, and each slider shows how much sooner or later every goal finishes. Progress rings, a stacked savings chart, one-tap plans, paycheck and spending buttons. Clean light look in green and orange, with a green header card, quick action tiles, a goal list with round icons and a floating pill menu. Opens with a short falling-money intro and a first-time walkthrough. Also known as a budget planner, savings goal tracker or bucket budgeting app.">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
@@ -127,7 +127,7 @@ button.pk{width:100%;text-align:left}
 <div id="plan" hidden>
   <div class="chips" id="presets" role="group" aria-label="What do you want most?"></div>
   <div id="sliders" style="display:grid;gap:10px"></div>
-  <div class="pk"><div class="t"><label for="p_usual">If my paycheck was</label><b id="p_usualv"></b></div><input type="range" id="p_usual" min="100" max="1500" step="10"></div>
+  <div class="pk"><div class="t"><label for="p_rate">If I made</label><b id="p_ratev"></b></div><input type="range" id="p_rate" min="10" max="30" step="0.25"><div class="f"><span id="p_ratea"></span><span class="d" id="p_rated"></span></div></div><input type="range" hidden id="p_usual" min="100" max="1500" step="10"></div>
   <button class="pk" id="openBills"><span class="t">Bills come out first<b id="billv"></b></span><span class="note" id="billn"></span></button>
 </div>
 </main>
@@ -169,7 +169,7 @@ button.pk{width:100%;text-align:left}
 <div id="start" hidden>
   <form id="sf"><h1>Money in play</h1><p>Two numbers and you're set. Everything else runs itself.</p>
     <label>Money you have now<input id="s1" inputmode="decimal" placeholder="$0" autocomplete="off"></label>
-    <label>Usual paycheck, every 2 weeks<input id="s2" inputmode="decimal" placeholder="$0" autocomplete="off"></label>
+    <label>Pay per hour<input id="s2" inputmode="decimal" placeholder="$16.00" autocomplete="off"></label>
     <button class="go">Start</button></form>
   <details><summary>I have a backup code</summary><textarea id="s3" rows="3" aria-label="Backup code"></textarea><button class="alt" id="s3go">Load it</button><p id="s3e" role="alert"></p></details>
 </div>
@@ -220,21 +220,27 @@ const ico=(k,z=22)=>`<svg width="${z}" height="${z}" viewBox="0 0 24 24" fill="n
 
 const G=['em','fut','inv','fun'],BILL=['owe','ins','gas','fix'],ALL=[...BILL,...G,'chk'];
 const PRE=[['Balanced',[32,32,11,25]],['Safety first',[55,20,5,20]],['Future faster',[20,55,5,20]],['Invest more',[25,20,35,20]],['More fun',[25,20,10,45]]];
-const BASE={usual:30000,next:'',auto:false,autoFrom:'',bills:{owe:0,ins:5400,gas:7000,fix:4000},pct:{em:32,fut:32,inv:11,fun:25},goals:{em:200000,fut:500000,inv:100000},futName:'Future',oweName:'Payback',oweTotal:0,insGoal:70000,cushion:20000,target:'',targetName:'In a year',years:48};
+const BASE={usual:30000,next:'',auto:false,autoFrom:'',bills:{owe:0,ins:5400,gas:7000,fix:4000},pct:{em:32,fut:32,inv:11,fun:25},goals:{em:200000,fut:500000,inv:100000},futName:'Future',oweName:'Payback',oweTotal:0,insGoal:70000,cushion:20000,pay:{rate:1600,hours:25,every:7,tax:false},target:'',targetName:'In a year',years:48};
 let S=null,D=null,tab='home',lock={};
 const NAME=s=>({em:'Emergency',fut:s.futName,inv:'Investing',fun:'Fun'});
 
 /* ---- money rules ---- */
 function bal(){const b={};ALL.forEach(k=>b[k]=0);S.log.forEach(e=>{for(const k in e.x)if(k in b)b[k]+=e.x[k]});return b}
 const owed=()=>Math.max(0,S.set.oweTotal-S.log.filter(e=>e.t==='owe').reduce((a,e)=>a+e.a,0));
-const billSum=s=>BILL.reduce((a,k)=>a+(k==='owe'&&!s.oweTotal?0:s.bills[k]),0);
+// pay: hourly rate (cents) x hours a week x weeks per check; bills are saved per 2 weeks and scaled to the check
+const PAYD={rate:1600,hours:25,every:7,tax:false};
+const PER=s=>s&&s.pay&&s.pay.every===14?14:7;
+const payFor=(p,h)=>Math.round(p.rate*h*(p.tax?0.9235:1)/100)*100;
+const checkPay=p=>payFor(p,p.hours*(p.every/7));
+const bper=(s,k)=>k==='owe'&&!s.oweTotal?0:Math.round(s.bills[k]*PER(s)/14/100)*100;
+const billSum=s=>BILL.reduce((a,k)=>a+bper(s,k),0);
 const dol=c=>Math.round(c/100)*100;
 function share(a,p){ // whole dollars; the last bucket takes what rounding leaves
   const x={em:0,fut:0,inv:0,fun:0},ks=G.filter(k=>p[k]>0).sort((m,n)=>(m==='fut')-(n==='fut'));let left=a;
   ks.forEach((k,i)=>{x[k]=i===ks.length-1?left:Math.min(left,dol(a*p[k]/100));left-=x[k]});return x}
 function split(a,b,o,s){ // bills first at a fixed dollar amount, so a bigger check all goes to goals
   const f=Math.min(1,s.usual?a/s.usual:1,billSum(s)?a/billSum(s):1),x={};let used=0;
-  BILL.forEach(k=>{x[k]=k==='owe'&&!s.oweTotal?0:Math.floor(s.bills[k]*f/100)*100;used+=x[k]});
+  BILL.forEach(k=>{x[k]=Math.floor(bper(s,k)*f/100)*100;used+=x[k]});
   Object.assign(x,share(a-used,s.pct));
   const need=Math.max(0,o-b.owe);if(x.owe>need){x.fut+=x.owe-need;x.owe=need}            // payback done: goes to Future
   const room=Math.max(0,s.goals.em-b.em);if(x.em>room){x.fut+=x.em-room;x.em=room}       // Emergency full: goes to Future
@@ -243,26 +249,27 @@ const wealth=b=>b.em+b.fut+b.inv+b.chk;
 function sim(s,n){const b=bal(),o=owed(),r=[{...b}];for(let i=1;i<=n;i++){const x=split(s.usual,b,o,s);for(const k in x)b[k]+=x[k];r.push({...b})}return r}
 const okDate=v=>/^\d{4}-\d{2}-\d{2}$/.test(v||'')&&Math.abs(gap(day(v),new Date()))<400; // ignores half-typed years
 const gap=(a,b)=>Math.round((Date.UTC(a.getFullYear(),a.getMonth(),a.getDate())-Date.UTC(b.getFullYear(),b.getMonth(),b.getDate()))/864e5);
-const nextPay=()=>{const t=add(new Date(),0),a=okDate(S.set.next)?day(S.set.next):add(t,14),n=gap(t,a);return add(a,n<=0?0:Math.ceil(n/14)*14)};
-const paidFor=d=>{const a=ymd(add(d,-3)),z=ymd(add(d,10));return S.log.some(e=>e.t==='pay'&&e.d>=a&&e.d<=z)};
-const first=()=>{const d=nextPay();return paidFor(d)?add(d,14):d};
-const when=i=>add(first(),(i-1)*14);
-const due=()=>{if(!S.set.next)return false;const t=add(new Date(),0),n=nextPay(),d=gap(n,t)?add(n,-14):n;return d>=day(S.set.next)&&!paidFor(d)};
+const nextPay=()=>{const t=add(new Date(),0),P=PER(S.set),a=okDate(S.set.next)?day(S.set.next):add(t,P),n=gap(t,a);return add(a,n<=0?0:Math.ceil(n/P)*P)};
+const paidFor=d=>{const P=PER(S.set),a=ymd(add(d,P===7?-2:-3)),z=ymd(add(d,P===7?4:10));return S.log.some(e=>e.t==='pay'&&e.d>=a&&e.d<=z)};
+const first=()=>{const d=nextPay();return paidFor(d)?add(d,PER(S.set)):d};
+const when=i=>add(first(),(i-1)*PER(S.set));
+const due=()=>{if(!S.set.next)return false;const t=add(new Date(),0),n=nextPay(),d=gap(n,t)?add(n,-PER(S.set)):n;return d>=day(S.set.next)&&!paidFor(d)};
 const target=()=>S.set.target&&day(S.set.target)>new Date()?day(S.set.target):add(new Date(),365);
 const tName=()=>S.set.target&&day(S.set.target)>new Date()?S.set.targetName:'In a year';
-const checks=()=>Math.max(1,Math.floor(gap(target(),first())/14)+1);
+const checks=()=>Math.max(1,Math.floor(gap(target(),first())/PER(S.set))+1);
 function facts(s){const r=sim(s,520),n=Math.min(520,checks()),at=f=>r.findIndex(f),o=owed();
   return{r,n,end:wealth(r[n]),em:at(b=>b.em>=s.goals.em),fut:at(b=>b.fut>=s.goals.fut),inv:at(b=>b.inv>=s.goals.inv),owe:o?at(b=>b.owe>=o):0}}
 function autopilot(){ // adds each payday once; the id is the date, so a removed one stays removed
-  if(!S.set.auto||!S.set.autoFrom||!S.set.usual||!okDate(S.set.next))return 0;let n=0,d=day(S.set.next);const t=new Date(),lo=add(t,-60);while(d<lo)d=add(d,14);
-  for(;d<=t&&n<200;d=add(d,14)){if(ymd(d)<S.set.autoFrom)continue;const id='auto-'+ymd(d);if(S.del[id]||paidFor(d))continue;S.log.push({id,d:ymd(d),t:'pay',n:'Paycheck (auto)',a:S.set.usual,x:split(S.set.usual,bal(),owed(),S.set)});n++}
+  if(!S.set.auto||!S.set.autoFrom||!S.set.usual||!okDate(S.set.next))return 0;let n=0,d=day(S.set.next);const t=new Date(),lo=add(t,-60);const P=PER(S.set);while(d<lo)d=add(d,P);
+  for(;d<=t&&n<200;d=add(d,P)){if(ymd(d)<S.set.autoFrom)continue;const id='auto-'+ymd(d);if(S.del[id]||paidFor(d))continue;S.log.push({id,d:ymd(d),t:'pay',n:'Paycheck (auto)',a:S.set.usual,x:split(S.set.usual,bal(),owed(),S.set)});n++}
   return n}
 
 /* ---- saving: this browser always, plus the private online copy for the signed-in owner ---- */
 let ref=null,canPush=false,pushing=false,again=false;
 const local=()=>{try{const v=JSON.parse(localStorage.getItem(KEY));return v&&v.log?norm(v):null}catch{return null}};
 const pots=x=>{const o={};for(const k in x){const t=k==='tax'?'chk':k==='grow'?'em':k;o[t]=(o[t]||0)+(Math.round(+x[k])||0)}return o}; // names used by older versions
-function norm(v){return{log:(Array.isArray(v.log)?v.log:[]).filter(e=>e&&e.id&&e.x).map(e=>({id:String(e.id),d:String(e.d),t:String(e.t),n:String(e.n),a:+e.a||0,x:pots(e.x)})),del:{...v.del},set:{...BASE,...v.set},setAt:+v.setAt||0}}
+function fixPay(s){const p={...PAYD,...s.pay};p.rate=Math.max(100,Math.round(+p.rate)||1600);p.hours=Math.max(1,Math.min(60,+p.hours||25));p.every=p.every===14?14:7;p.tax=!!p.tax;s.pay=p;s.usual=checkPay(p);return s}
+function norm(v){return{log:(Array.isArray(v.log)?v.log:[]).filter(e=>e&&e.id&&e.x).map(e=>({id:String(e.id),d:String(e.d),t:String(e.t),n:String(e.n),a:+e.a||0,x:pots(e.x)})),del:{...v.del},set:fixPay({...BASE,...v.set}),setAt:+v.setAt||0}}
 function merge(a,b){const del={...a.del,...b.del},m=new Map();[...a.log,...b.log].forEach(e=>del[e.id]||m.set(e.id,e));const s=a.setAt>=b.setAt?a:b;return{log:[...m.values()].sort((p,q)=>p.d<q.d?-1:p.d>q.d?1:0),del,set:s.set,setAt:s.setAt}}
 const sig=v=>JSON.stringify([v.log.map(e=>e.id).sort(),Object.keys(v.del).sort(),v.setAt]);
 function save(setToo){if(setToo)S.setAt=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}push()}
@@ -279,7 +286,7 @@ async function online(){
 /* ---- screens ---- */
 function show(){$('#wait').hidden=true;$('#start').hidden=!!S;$('#app').hidden=!S;if(S){if(!D)D=clone(S.set);draw();if(!show.t){show.t=1;tourMaybe()}}}
 const fill=r=>r.style.setProperty('--p',(r.max-r.min?(r.value-r.min)/(r.max-r.min)*100:0)+'%');
-const dirty=()=>JSON.stringify([D.pct,D.usual,D.bills])!==JSON.stringify([S.set.pct,S.set.usual,S.set.bills]);
+const dirty=()=>JSON.stringify([D.pct,D.pay,D.bills])!==JSON.stringify([S.set.pct,S.set.pay,S.set.bills]);
 const by=i=>i<0?'Not on this plan':i===0?'Done':mon(when(i));
 function draw(){const h=tab==='home';$('#top').hidden=$('#home').hidden=!h;$('#psum').hidden=$('#plan').hidden=$('#ap').hidden=h;
   $('#tabs').innerHTML=[['home','Home'],['plan','Plan'],['act','Activity'],['set','Settings']].map(([k,n])=>`<button data-t="${k}" aria-pressed="${k===tab}">${ico(k)}${n}</button>`).join('');
@@ -324,7 +331,7 @@ function buildPlan(){
       const raw=oth.map(q=>({q,z:w?rest*from[q]/w:rest/oth.length}));raw.forEach(t=>{t.n=Math.floor(t.z);left-=t.n});raw.sort((a,b)=>(b.z-b.n)-(a.z-a.n)).forEach(t=>{if(left>0){t.n++;left--}D.pct[t.q]=t.n});
       D.pct[k]=v;plan()};
     r.onchange=()=>from=null});
-  $('#p_usual').oninput=e=>{D.usual=+e.target.value*100;plan()};
+  $('#p_rate').oninput=e=>{D.pay={...D.pay,rate:Math.round(+e.target.value*100)};D.usual=checkPay(D.pay);plan()};
   $('#presets').onclick=e=>{const q=e.target.closest('[data-i]');if(q){lock={};PRE[q.dataset.i][1].forEach((v,i)=>D.pct[G[i]]=v);plan()}};
   $('#sliders').onclick=e=>{const q=e.target.closest('[data-lock]');if(q){lock[q.dataset.lock]=!lock[q.dataset.lock];plan()}};
 }
@@ -340,9 +347,9 @@ function plan(){
   document.querySelectorAll('#presets button').forEach((q,i)=>q.setAttribute('aria-pressed',PRE[i][1].every((v,j)=>D.pct[G[j]]===v)));
   G.forEach(k=>{const r=$('#p_'+k);r.value=D.pct[k];r.disabled=!!lock[k];fill(r);$('#n_'+k).textContent=nm[k];$('#v_'+k).textContent=D.pct[k]+'%';
     const l=$(`[data-lock=${k}]`);if(l.getAttribute('aria-pressed')!==String(!!lock[k])||!l.firstChild){l.setAttribute('aria-pressed',!!lock[k]);l.innerHTML=LOCK(lock[k]);l.setAttribute('aria-label',(lock[k]?'Unlock ':'Lock ')+nm[k])}
-    if(k==='fun'){const v=x.fun-x0.fun;$('#a_fun').textContent=`${$0(x.fun)} a check, ${$0(x.fun*26)} a year`;set($('#d_fun'),v?`${v>0?'+':''}${$0(v)} a check`:'',v>0?'up':'down')}
+    if(k==='fun'){const v=x.fun-x0.fun;$('#a_fun').textContent=`${$0(x.fun)} a check, ${$0(x.fun*Math.round(364/PER(D)))} a year`;set($('#d_fun'),v?`${v>0?'+':''}${$0(v)} a check`:'',v>0?'up':'down')}
     else{$('#a_'+k).textContent=B[k]===0?`${$0(D.goals[k])} reached`:B[k]<0?`${$0(D.goals[k])} not reached`:`${$0(D.goals[k])} by ${by(B[k])}`;set($('#d_'+k),...shift(A[k],B[k]))}});
-  const u=$('#p_usual');u.value=D.usual/100;fill(u);$('#p_usualv').textContent=$0(D.usual);
+  const u=$('#p_rate');u.value=D.pay.rate/100;fill(u);$('#p_ratev').textContent='$'+(D.pay.rate/100).toFixed(2)+' an hour';$('#p_ratea').textContent=`${$0(D.usual)} a check, ${D.pay.hours} hours a week`;const rd=D.usual-S.set.usual;set($('#p_rated'),rd?`${rd>0?'+':''}${$0(rd)} a check`:'',rd>0?'up':'down');
   const o=owed(),ds=shift(A.owe,B.owe);$('#billv').textContent=$0(billSum(D));$('#billn').textContent=(o?`${D.oweName} paid back by ${by(B.owe)}${ds[0]?' ('+ds[0]+')':''}. `:'')+'Tap to change.';
   const c=dirty();$('#undo').hidden=!c;$('#ap').style.gridTemplateColumns=c?'':'1fr';$('#keep').disabled=$('#undo').disabled=!c;$('#keep').textContent=c?'Keep this plan':'This is your plan'}
 
@@ -358,13 +365,14 @@ const press=(box,b)=>box.querySelectorAll('button').forEach(q=>q.setAttribute('a
 
 
 function payUI(){
-  let bonus=false;const u=S.set.usual;
-  open('I got paid',amtUI('pa',Math.max(100000,u*2),u)+`<div class="seg" id="pk"><button aria-pressed="true">Paycheck<br><small>Bills, then goals</small></button><button aria-pressed="false">Bonus money<br><small>All goals and fun</small></button></div><div id="pv"></div><button class="go" id="pgo"></button>`);
+  let bonus=false;const u=S.set.usual,p=S.set.pay,hw=p.hours*p.every/7;
+  open('I got paid',amtUI('pa',Math.max(100000,u*2),u)+`<div class="fl" id="hrow" style="align-items:center"><label for="ph">Hours on this check</label><span style="display:flex;align-items:center;gap:8px"><input class="fi" id="ph" inputmode="decimal" style="width:90px;text-align:center" value="${hw}"><span class="note">at $${(p.rate/100).toFixed(2)}</span></span></div><div class="seg" id="pk"><button aria-pressed="true">Paycheck<br><small>Bills, then goals</small></button><button aria-pressed="false">Bonus money<br><small>All goals and fun</small></button></div><div id="pv"></div><button class="go" id="pgo"></button>`);
   const calc=a=>bonus?share(a,{em:0,fut:50,inv:30,fun:20}):split(a,bal(),owed(),S.set);
   const up=()=>{const a=cents($('#pa').value),x=calc(a),nm=NAME(S.set),r=[['bills','Bills',BILL.reduce((p,k)=>p+(x[k]||0),0)],...G.map(k=>[k,nm[k],x[k]])].filter(q=>q[2]);
     $('#pv').innerHTML=a?`<div class="sp">${r.map(([k,,v])=>`<i style="width:${v/a*100}%;background:${C[k]}"></i>`).join('')}</div><div class="ls">${r.map(([k,n,v])=>`<span><i style="background:${C[k]}"></i>${esc(n)}</span><b>${$$(v)}</b>`).join('')}</div>`:'';
     $('#pgo').textContent='Add '+$$(a);$('#pgo').disabled=!a};
-  $('#pk').onclick=e=>{const q=e.target.closest('button');if(q){press($('#pk'),q);bonus=q===$('#pk').lastChild;up()}};
+  $('#pk').onclick=e=>{const q=e.target.closest('button');if(q){press($('#pk'),q);bonus=q===$('#pk').lastChild;$('#hrow').hidden=bonus;up()}};
+  $('#ph').oninput=e=>{const h=parseFloat(e.target.value)||0,v=payFor(S.set.pay,h)/100,i=$('#pa');i.value=v;i.dispatchEvent(new Event('input'))};$('#ph').onfocus=e=>e.target.select();
   $('#pgo').onclick=()=>{const a=cents($('#pa').value);if(!a)return;const x=calc(a),w=x.em+x.fut+x.inv;log(bonus?'in':'pay',bonus?'Bonus money':'Paycheck',a,x,$$(w)+' went to your goals')};
   amt('pa',up)}
 
@@ -397,7 +405,7 @@ function potUI(p){
     return amt('ma',up)}
   const steps={em:[100000,150000,200000],fut:[100000,250000,500000,1000000],inv:[25000,50000,100000]}[p],f=facts(s),nm=NAME(s);
   const why={em:'For a car repair, losing the job, or fewer hours. Not for spending.',fut:'What is it for? You can change your mind later.',inv:''}[p];
-  const mo=per.inv*26/12,g=Math.pow(1.07,1/12)-1,n=s.years*12,old=mo*((Math.pow(1+g,n)-1)/g)+b.inv*Math.pow(1.07,s.years);
+  const mo=per.inv*(364/PER(s))/12,g=Math.pow(1.07,1/12)-1,n=s.years*12,old=mo*((Math.pow(1+g,n)-1)/g)+b.inv*Math.pow(1.07,s.years);
   open(nm[p],`<p class="amt n" style="padding:0">${$0(b[p])}</p>${why?`<p class="note" style="text-align:center">${why}</p>`:`<p>${$0(mo)} a month until you're 65 could become about <b>${$0(Math.round(old/1e5)*1e5)}</b>. You'd have put in ${$0(Math.round(mo*n/1e5)*1e5)} of it.</p><p class="note">Assumes it's invested at 7% a year. That's an example: returns aren't guaranteed, can be negative, and this ignores inflation.</p>`}
     ${p==='fut'?`<div class="chips" id="fc">${['Reliable car','College or trade school','Tools and certs','My own business','Moving out'].map(n=>`<button aria-pressed="${n===s.futName}" style="background:${n===s.futName?'':'var(--s2)'}">${n}</button>`).join('')}</div>`:''}
     <div id="st"></div>${sl('gl','My goal',s.goals[p]/100,p==='inv'?100:500,Math.max({em:5000,fut:15000,inv:5000}[p],s.goals[p]/100),100,usd,C[p])}
@@ -409,15 +417,20 @@ function potUI(p){
 
 function billsUI(){
   const s=D,b=bal(),o=owed(),L=[...(s.oweTotal?[['owe',o?'Pay back '+esc(s.oweName):esc(s.oweName)+' is paid back',o?`${$0(b.owe)} saved, owes ${$0(o)}`:'']]:[]),['ins','Next insurance',`${$0(b.ins)} of ${$0(s.insGoal)}`],['gas','Gas',$0(b.gas)+' ready'],['fix','Car repairs',$0(b.fix)+' ready']].filter(q=>q[0]!=='owe'||o);
-  open('Bills',`<p class="note">Set aside from every check before anything else.</p>${L.map(([k,n,t])=>`<div>${sl('b_'+k,n,s.bills[k]/100,0,150,1,usd,C.bills)}<div class="fl" style="font-weight:400;color:var(--soft);font-size:15px;align-items:center"><span>${t}</span>${k==='ins'||k==='owe'?`<button class="alt" style="min-height:44px;font-size:15px" data-paid="${k}">I paid this</button>`:''}</div></div>`).join('')}<p class="note" id="bn"></p>`);
+  open('Bills',`<p class="note">Set aside from every check before anything else.</p>${L.map(([k,n,t])=>`<div>${sl('b_'+k,n,bper(s,k)/100,0,150,1,usd,C.bills)}<div class="fl" style="font-weight:400;color:var(--soft);font-size:15px;align-items:center"><span>${t}</span>${k==='ins'||k==='owe'?`<button class="alt" style="min-height:44px;font-size:15px" data-paid="${k}">I paid this</button>`:''}</div></div>`).join('')}<p class="note" id="bn"></p>`);
   const note=()=>{$('#bn').textContent=dirty()?'Tap Keep this plan on the Plan screen to save changes.':''};note();
-  L.forEach(([k])=>bind('b_'+k,usd,v=>{D.bills[k]=v*100;tab='plan';draw();note()}));
+  L.forEach(([k])=>bind('b_'+k,usd,v=>{D.bills[k]=Math.round(v*100*14/PER(D));tab='plan';draw();note()}));
   $('#db').onclick=e=>{const q=e.target.closest('[data-paid]');if(q)spendUI(q.dataset.paid,true)}}
 
 function setUI(){
   const s=S.set,tot=()=>ALL.reduce((a,k)=>a+bal()[k],0);
   open('Settings',`<label class="fl" style="align-items:center">Next payday<input type="date" class="fi" id="f_next" style="width:auto" value="${ymd(nextPay())}"></label>
-   <label class="sw"><span>Autopilot<br><small class="note">Adds your paycheck by itself every two weeks</small></span><input type="checkbox" id="f_auto" ${s.auto?'checked':''}></label>
+   <div class="card" style="background:var(--s2);display:grid;gap:12px;padding:14px"><div class="fl"><b style="font-size:17px">My pay</b><b id="f_check" style="font-size:17px"></b></div>
+    <div><label for="f_rate">Pay per hour</label><div class="two"><input class="fi" id="f_rate" inputmode="decimal" value="${(s.pay.rate/100).toFixed(2)}"><button class="alt" id="f_raise">Save new rate</button></div></div>
+    ${sl('f_hours','Usual hours a week',s.pay.hours,5,40,1,v=>v+' hours',C.em)}
+    <div><span class="note">Paid every</span><div class="seg" id="f_every" style="margin-top:6px"><button data-e="7" aria-pressed="${s.pay.every===7}">Week</button><button data-e="14" aria-pressed="${s.pay.every===14}">2 weeks</button></div></div>
+    <label class="sw"><span>Taxes come out of my check<br><small class="note">Social Security and Medicare, 7.65%</small></span><input type="checkbox" id="f_tax" ${s.pay.tax?'checked':''}></label></div>
+   <label class="sw"><span>Autopilot<br><small class="note">Adds your usual paycheck by itself every payday</small></span><input type="checkbox" id="f_auto" ${s.auto?'checked':''}></label>
    <label>Finish line<input class="fi" id="f_tn" maxlength="24" value="${esc(s.targetName)}"></label><label class="fl" style="align-items:center">Date<input type="date" class="fi" id="f_td" style="width:auto" value="${ymd(target())}"></label>
    <div><label for="f_bank">My bank really says</label><div class="two"><input class="fi" id="f_bank" inputmode="decimal" value="${tot()/100}"><button class="alt" id="f_fix">Match it</button></div><p class="note">Fixes Checking if something was missed.</p></div>
    <button class="alt" id="f_tour">Show the tutorial again</button>
@@ -426,6 +439,13 @@ function setUI(){
   $('#f_next').onchange=e=>{const v=e.target.value;if(okDate(v))put(q=>{q.next=v;if(q.auto)q.autoFrom=ymd(add(new Date(),1))})};
   $('#f_auto').onchange=e=>{const on=e.target.checked,n=ymd(nextPay());put(q=>{q.auto=on;if(on&&!q.next)q.next=n;q.autoFrom=on?ymd(add(new Date(),1)):''})};
   $('#f_tn').onchange=e=>put(q=>q.targetName=e.target.value.trim()||'Finish line');$('#f_td').onchange=e=>/^\d{4}-/.test(e.target.value)&&+e.target.value.slice(0,4)>=2026&&+e.target.value.slice(0,4)<=2100&&put(q=>q.target=e.target.value);
+  const chk=()=>{$('#f_check').textContent=$0(S.set.usual)+' a check'};chk();
+  const pay=f=>{put(q=>{f(q.pay);q.usual=checkPay(q.pay)});chk()};
+  const raise=()=>{const v=Math.round(parseFloat(String($('#f_rate').value).replace(/[^0-9.]/g,''))*100);if(!(v>=100&&v<=20000))return toast('Type a rate like 16.50');const old=S.set.pay.rate;if(v===old)return toast('That is already your rate');pay(p=>p.rate=v);$('#f_rate').value=(v/100).toFixed(2);toast(v>old?`Raise saved: $${(v/100).toFixed(2)} an hour`:`Rate saved: $${(v/100).toFixed(2)} an hour`)};
+  $('#f_raise').onclick=raise;$('#f_rate').onkeydown=e=>{if(e.key==='Enter')raise()};
+  bind('f_hours',v=>v+' hours',null,v=>pay(p=>p.hours=v));
+  $('#f_every').onclick=e=>{const q=e.target.closest('[data-e]');if(!q)return;press($('#f_every'),q);const ev=+q.dataset.e;pay(p=>p.every=ev);put(z=>{if(z.auto)z.autoFrom=ymd(add(new Date(),1))})};
+  $('#f_tax').onchange=e=>{const on=e.target.checked;pay(p=>p.tax=on)};
   $('#f_tour').onclick=()=>{dlg.close();tourStart()};
   $('#f_fix').onclick=e=>{const diff=cents($('#f_bank').value)-tot();if(!diff)return toast('Already matches');if(Math.abs(diff)>=50000&&e.target.textContent!=='Sure? Tap again'){e.target.textContent='Sure? Tap again';return toast('That changes Checking by '+$$(diff))}log('fix','Matched my bank',Math.abs(diff),{chk:diff},'Checking changed by '+$$(diff))};
   const hist=()=>{$('#hist').innerHTML=[...S.log].reverse().slice(0,60).map(e=>{const n=Object.values(e.x).reduce((a,c)=>a+c,0);return`<div class="ln"><span style="flex:1">${esc(e.n)}<small>${day(e.d).toLocaleDateString('en-US',{month:'short',day:'numeric'})}</small></span><b class="n">${e.t==='mv'?$$(e.a):(n>0?'+':'')+$$(n)}</b><button data-id="${esc(e.id)}">Remove</button></div>`}).join('')||'<p class="note">Nothing yet.</p>';$('#code').value=btoa(unescape(encodeURIComponent(JSON.stringify(S))))};
@@ -460,9 +480,9 @@ $('#note').onclick=e=>{const q=e.target.closest('[data-n]');if(q)q.dataset.n==='
 $('#hd').onclick=e=>{const q=e.target.closest('[data-p]');if(q)potUI(q.dataset.p)};
 $('#tabs').onclick=e=>{const q=e.target.closest('[data-t]');if(!q)return;const t=q.dataset.t;if(t==='set')return setUI();if(t==='act')return $('#allAct').click();tab=t;draw();scrollTo(0,0)};
 $('#home').onclick=e=>{const g=e.target.closest('[data-go]');if(g){tab='plan';draw();scrollTo(0,0);return}const q=e.target.closest('[data-p]');if(q)potUI(q.dataset.p)};
-$('#keep').onclick=()=>{S.set.pct={...D.pct};S.set.usual=D.usual;S.set.bills={...D.bills};save(true);tab='home';draw();scrollTo(0,0);toast('Plan saved')};
+$('#keep').onclick=()=>{S.set.pct={...D.pct};S.set.pay={...D.pay};S.set.usual=checkPay(S.set.pay);S.set.bills={...D.bills};save(true);tab='home';draw();scrollTo(0,0);toast('Plan saved')};
 $('#undo').onclick=()=>{D=clone(S.set);lock={};draw()};
-$('#sf').onsubmit=e=>{e.preventDefault();const a=cents($('#s1').value);S={log:a?[{id:uid(),d:ymd(new Date()),t:'open',n:'Starting money',a,x:{chk:a}}]:[],del:{},set:{...clone(BASE),usual:cents($('#s2').value)||BASE.usual},setAt:0};save(true);show()};
+$('#sf').onsubmit=e=>{e.preventDefault();const a=cents($('#s1').value);S={log:a?[{id:uid(),d:ymd(new Date()),t:'open',n:'Starting money',a,x:{chk:a}}]:[],del:{},set:fixPay({...clone(BASE),pay:{...PAYD,rate:cents($('#s2').value)||PAYD.rate}}),setAt:0};save(true);show()};
 $('#s3go').onclick=()=>{try{const v=JSON.parse(decodeURIComponent(escape(atob($('#s3').value.trim()))));if(!Array.isArray(v.log))throw 0;S=norm(v);save();show()}catch{$('#s3e').textContent="That code didn't work. Copy the whole thing and try again."}};
 const ro=new ResizeObserver(()=>{if(S&&!$('#app').hidden&&tab==='home')chart(facts(S.set))});ro.observe($('#chart'));
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S){if(autopilot())save();draw()}});
