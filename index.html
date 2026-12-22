@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Money in play</title>
-<meta name="claude:search" content="A simple money app for a teenager paid by the hour. Bills come out first, then four sliders split the rest between Emergency, Future, Investing and Fun, and each slider shows how much sooner or later every goal finishes. Progress rings, a stacked savings chart, one-tap plans, paycheck and spending buttons. Clean light look in green and orange, with a green header card, quick action tiles, a goal list with round icons and a floating pill menu. Opens with a short falling-money intro and a first-time walkthrough. Also known as a budget planner, savings goal tracker or bucket budgeting app.">
+<meta name="claude:search" content="A simple money app for a teenager paid by the hour. Bills come out first, then four sliders split the rest between Emergency, Future, Investing and Fun, and each slider shows how much sooner or later every goal finishes. Progress rings, a stacked savings chart, one-tap plans, paycheck and spending buttons. Clean light look in green and orange, with a green header card, quick action tiles, a goal list with round icons and a floating pill menu. Has a Grow tab showing how investing more each check could add up using S&P 500 historical averages. Opens with a short falling-money intro and a first-time walkthrough. Also known as a budget planner, savings goal tracker or bucket budgeting app.">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
@@ -63,7 +63,7 @@ header{display:flex;justify-content:space-between;align-items:center;padding-top
 .gl .tr{display:block;height:30px;border-radius:9px;background:#ffffff26;overflow:hidden}.gl .tr i{display:block;height:100%;border-radius:9px;min-width:12px}
 .hatch{background:repeating-linear-gradient(135deg,#fff 0 2px,#ffffff59 2px 6px)}.dots{background:radial-gradient(#fff 1.4px,transparent 1.6px) 0 0/7px 7px,#ffffff40}
 #psum .n{font-size:44px;display:block;margin:4px 0 12px}#psum .d{color:#fff;background:#ffffff26;border-radius:12px;padding:3px 10px;font-size:15px;margin-left:8px;vertical-align:middle}
-#psum .d:empty{display:none}.gl2{cursor:pointer;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}#psum .sp{background:#ffffff26}
+#psum .d:empty{display:none}#gsum span{display:block;margin-top:20px;font-size:15px;opacity:.85}#gsum .n{font-size:clamp(40px,12vw,56px);display:block;margin:4px 0 10px}.gl2{cursor:pointer;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}#psum .sp{background:#ffffff26}
 main{padding-top:16px!important;padding-bottom:130px!important}
 #home{display:grid;gap:14px}
 .qa{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
@@ -89,6 +89,7 @@ nav [aria-pressed=true]{color:#fff;background:#ffffff1f}
   <header><span class="who"><span class="av" aria-hidden="true"><img src="e.png" alt=""></span><span>Hey,<b>Evan</b></span></span><span id="tn" hidden></span><button id="bell" aria-label="Payday"></button></header>
   <div id="top"><span>In your account</span><b class="n" id="now"></b>
     <div class="gl"><button id="g1"><span id="g1l"></span><b id="g1v"></b><span class="tr"><i class="hatch" id="g1b"></i></span></button><button data-p="fun"><span>Fun to spend</span><b id="g2v"></b><span class="tr"><i class="dots" id="g2b"></i></span></button></div></div>
+  <div id="gsum" hidden><span id="gsL"></span><b class="n" id="gsN"></b><p id="gsP" style="opacity:.85;margin:-4px 0 4px"></p></div>
   <div id="psum" hidden><span id="sumL"></span><b class="n"><span id="sumN" style="display:inline;margin:0;opacity:1;font-size:inherit"></span><b class="d" id="sumD"></b></b><div class="sp" id="sumB"></div></div>
 </div></section>
 <main class="in">
@@ -127,8 +128,28 @@ button.pk{width:100%;text-align:left}
 <div id="plan" hidden>
   <div class="chips" id="presets" role="group" aria-label="What do you want most?"></div>
   <div id="sliders" style="display:grid;gap:10px"></div>
-  <div class="pk"><div class="t"><label for="p_rate">If I made</label><b id="p_ratev"></b><button data-edit="rate" aria-label="Type a pay rate"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/></svg></button></div><input type="range" id="p_rate" min="10" max="30" step="0.25"><div class="f"><span id="p_ratea"></span><span class="d" id="p_rated"></span></div></div><input type="range" hidden id="p_usual" min="100" max="1500" step="10"></div>
+  <div class="pk"><div class="t"><label for="p_rate">If I made</label><b id="p_ratev"></b><button data-edit="rate" aria-label="Type a pay rate"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/></svg></button></div><input type="range" id="p_rate" min="10" max="30" step="0.25"><div class="f"><span id="p_ratea"></span><span class="d" id="p_rated"></span></div></div><input type="range" hidden id="p_usual" min="100" max="1500" step="10">
   <button class="pk" id="openBills"><span class="t">Bills come out first<b id="billv"></b></span><span class="note" id="billn"></span></button>
+</div>
+<style>
+#grow{display:grid;gap:12px;padding-bottom:20px}
+#gchart{display:block;width:100%;height:220px}
+.bars{display:grid;gap:10px;margin-top:4px}.bars>div{display:grid;gap:4px}.bars .l{display:flex;justify-content:space-between;font-size:15px}.bars .l b{font-weight:600;font-variant-numeric:tabular-nums}
+.bars .tr{height:14px;border-radius:7px;background:var(--s2);overflow:hidden;display:flex}.bars .tr i{display:block;height:100%}
+.facts{display:grid;gap:8px;margin:6px 0 0;padding:0;list-style:none}.facts li{display:flex;gap:10px;font-size:15px;color:var(--soft)}.facts li b{color:var(--ink);font-weight:600;min-width:62px}
+.src{font-size:13px;color:var(--soft)}.src a{color:var(--soft)}
+</style>
+<div id="grow" hidden>
+  <div class="pk"><div class="t"><label for="g_amt">Invest each check</label><b id="g_amtv"></b><button data-gedit="amt" aria-label="Type an amount"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/></svg></button></div><input type="range" id="g_amt" min="0" max="200" step="1" style="--a:#3fa06e"><div class="f"><span id="g_amta"></span><span class="d" id="g_amtd"></span></div></div>
+  <div class="pk"><div class="t"><label for="g_yrs">Keep it invested for</label><b id="g_yrsv"></b></div><input type="range" id="g_yrs" min="1" max="50" step="1" style="--a:#3fa06e"><div class="f"><span id="g_yrsa"></span></div></div>
+  <div class="chips" id="g_rate" role="group" aria-label="How fast it grows"></div>
+  <div class="card"><div class="fl" style="font-size:15px"><b>How more could grow</b><span class="note" id="g_cap"></span></div><svg id="gchart" role="img" aria-label="Balance over time for three amounts invested each check"></svg></div>
+  <div class="card" style="padding-bottom:14px"><b style="font-size:15px">Each extra $25 a check</b><div class="bars" id="g_bars"></div><p class="note" style="margin-top:8px">Dark part is what you put in. Light part is growth.</p></div>
+  <button class="go" id="g_use"></button>
+  <div class="card" style="padding-bottom:14px"><b style="font-size:15px">What the S&amp;P 500 has done</b>
+    <ul class="facts"><li><b>~10%</b><span>average yearly return since 1928, with dividends reinvested</span></li><li><b>~7%</b><span>average after inflation, so in today's dollars</span></li><li><b>1 in 4</b><span>years were down years since 1928</span></li><li><b>−37%</b><span>about how much it fell in 2008. In 2022 it fell about 18%.</span></li></ul>
+    <p class="note" style="margin-top:10px">These numbers use steady averages. Real years jump around, and the future can be lower or even negative. Not financial advice.</p>
+    <p class="src" style="margin-top:6px">Sources: <a href="https://snowball-analytics.com/tools/calculator/sp500/annual-returns">Snowball Analytics</a> · <a href="https://ca.rbcwealthmanagement.com/andrukow.wealth/blog/3599748-SP-500-History-of-Down-Years">RBC Wealth Management</a></p></div>
 </div>
 </main>
 
@@ -288,9 +309,9 @@ function show(){$('#wait').hidden=true;$('#start').hidden=!!S;$('#app').hidden=!
 const fill=r=>r.style.setProperty('--p',(r.max-r.min?(r.value-r.min)/(r.max-r.min)*100:0)+'%');
 const dirty=()=>JSON.stringify([D.pct,D.pay,D.bills])!==JSON.stringify([S.set.pct,S.set.pay,S.set.bills]);
 const by=i=>i<0?'Not on this plan':i===0?'Done':mon(when(i));
-function draw(){const h=tab==='home';$('#top').hidden=$('#home').hidden=!h;$('#psum').hidden=$('#plan').hidden=$('#ap').hidden=h;
-  $('#tabs').innerHTML=[['home','Home'],['plan','Plan'],['act','Activity'],['set','Settings']].map(([k,n])=>`<button data-t="${k}" aria-pressed="${k===tab}">${ico(k)}${n}</button>`).join('');
-  $('#tn').textContent=tName()==='In a year'?'Next 12 months':tName();h?home():plan()}
+function draw(){const h=tab==='home',pl=tab==='plan',gr=tab==='grow';$('#top').hidden=$('#home').hidden=!h;$('#psum').hidden=$('#plan').hidden=$('#ap').hidden=!pl;$('#gsum').hidden=$('#grow').hidden=!gr;
+  $('#tabs').innerHTML=[['home','Home','home'],['plan','Plan','plan'],['grow','Grow','inv'],['act','Activity','act'],['set','Settings','set']].map(([k,n,i])=>`<button data-t="${k}" aria-pressed="${k===tab}">${ico(i)}${n}</button>`).join('');
+  $('#tn').textContent=tName()==='In a year'?'Next 12 months':tName();h?home():pl?plan():growUI()}
 const ring=(p,c)=>{const r=24,l=2*Math.PI*r,q=Math.max(0,Math.min(1,p));return`<svg width="58" height="58" viewBox="0 0 58 58" aria-hidden="true"><g fill="none" stroke-width="8" transform="rotate(-90 29 29)"><circle cx="29" cy="29" r="${r}" stroke="${c}" stroke-opacity=".22"/>${q>0?`<circle cx="29" cy="29" r="${r}" stroke="${c}" stroke-linecap="round" stroke-dasharray="${l*q} ${l}"/>`:''}</g></svg>`};
 function home(){
   const b=bal(),s=S.set,f=facts(s),nm=NAME(s),o=owed(),bl=BILL.reduce((a,k)=>a+b[k],0),per=split(s.usual,b,o,s),w=ALL.reduce((a,k)=>a+b[k],0),sv=wealth(b),d=due();
@@ -472,6 +493,42 @@ function setUI(){
   $('#hist').onclick=e=>{const q=e.target.closest('[data-id]');if(!q)return;if(q.textContent==='Remove'){q.textContent='Sure?';return}drop(q.dataset.id);hist()};
   $('#cp').onclick=async()=>{hist();try{await navigator.clipboard.writeText($('#code').value);$('#cp').textContent='Copied'}catch{$('#code').select();$('#cp').textContent='Select the text above and copy'}};
   hist()}
+
+/* ---- Grow tab: what investing more each check could become, using S&P 500 averages ---- */
+const RATES=[['S&P 500 average',10],['After inflation',7],['A slow stretch',4]];
+let G2=null;
+const short=v=>v>=1e8?'$'+(v/1e8).toFixed(v>=1e9?1:2).replace(/\.?0+$/,'')+'M':'$'+Math.round(v/1e5)+'K';
+function fv(c,years,rate,start){const P=PER(S.set),n=Math.round(years*364/P),rp=Math.pow(1+rate/100,P/365)-1;let v=start;const pts=[v];for(let i=1;i<=n;i++){v=v*(1+rp)+c;if(i%Math.round(364/P)===0)pts.push(v)}return{v,pts,put:start+c*n}}
+function growUI(){
+  const s=S.set,b=bal(),now=split(s.usual,b,owed(),s).inv;
+  if(!G2)G2={amt:Math.round(now/100),yrs:Math.min(50,s.years||48),rate:10};
+  const a=$('#g_amt');a.max=Math.max(200,G2.amt);a.value=G2.amt;fill(a);const y=$('#g_yrs');y.value=G2.yrs;fill(y);
+  const c=G2.amt*100,res=fv(c,G2.yrs,G2.rate,Math.max(0,b.inv)),perYr=Math.round(364/PER(s)),age=17+G2.yrs;
+  $('#g_amtv').textContent=$0(c)+' a check';$('#g_amta').textContent=`${$0(c*perYr)} a year${now?`, your plan now: ${$0(now)}`:''}`;
+  const dd=c-now;$('#g_amtd').textContent=dd?`${dd>0?'+':''}${$0(dd)} vs plan`:'';$('#g_amtd').className='d '+(dd>0?'up':'down');
+  $('#g_yrsv').textContent=G2.yrs+(G2.yrs===1?' year':' years');$('#g_yrsa').textContent=`Until about age ${age}`;
+  $('#g_rate').innerHTML=RATES.map(([n,v])=>`<button data-r="${v}" aria-pressed="${v===G2.rate}">${n} · ${v}%</button>`).join('');
+  $('#gsL').textContent=`Investing ${$0(c)} a check for ${G2.yrs} years could become about`;
+  $('#gsN').textContent=$0(Math.round(res.v/10000)*10000);
+  $('#gsP').textContent=`You'd put in ${$0(res.put)}. The rest is growth${G2.rate===7?', shown in today\'s dollars':''}.`;
+  // three lines: this amount, +$25, +$50
+  const L=[0,25,50].map((x,i)=>({c:c+x*100,r:fv(c+x*100,G2.yrs,G2.rate,Math.max(0,b.inv)),col:['#3fa06e','#005030','#f47321'][i]}));
+  $('#g_cap').textContent=`at ${G2.rate}% a year`;
+  const el=$('#gchart'),W=el.clientWidth||340,H=el.clientHeight||220,top=Math.max(1,L[2].r.v)*1.08,lab=70,xx=i=>4+i/G2.yrs*(W-lab-10),yy=v=>H-22-v/top*(H-34);
+  el.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  const path=pts=>pts.map((v,i)=>(i?'L':'M')+xx(i).toFixed(1)+' '+yy(v).toFixed(1)).join('');
+  const putPts=[];for(let i=0;i<=G2.yrs;i++)putPts.push(Math.max(0,b.inv)+c*perYr*i);
+  let ly=L.map(l=>yy(l.r.v));for(let i=1;i<3;i++)if(ly[i-1]-ly[i]<16)ly[i]=ly[i-1]-16; // keep end labels apart
+  el.innerHTML=`<path d="${path(putPts)}" fill="none" stroke="#9aa8a0" stroke-width="2" stroke-dasharray="4 5"/>`+L.map((l,i)=>`<path d="${path(l.r.pts)}" fill="none" stroke="${l.col}" stroke-width="${i?2.5:3.5}" stroke-linecap="round"/><text x="${W-lab}" y="${ly[i]+5}" fill="${l.col}" font-size="13" font-weight="700">${short(l.r.v)}</text>`).join('')
+    +`<g fill="#66756d" font-size="12" font-weight="600"><text x="4" y="${H-5}">Now</text><text x="${W-lab-10}" y="${H-5}" text-anchor="end">Age ${age}</text><text x="${xx(G2.yrs*0.55)}" y="${yy(putPts[Math.round(G2.yrs*0.55)])+16}">put in</text></g>`;
+  $('#g_bars').innerHTML=L.map(l=>`<div><div class="l"><span><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${l.col};margin-right:7px"></i>${$0(l.c)} a check</span><b>${$0(Math.round(l.r.v/1e4)*1e4)}</b></div><div class="tr"><i style="width:${l.r.put/L[2].r.v*100}%;background:${l.col}"></i><i style="width:${Math.max(0,l.r.v-l.r.put)/L[2].r.v*100}%;background:${l.col};opacity:.35"></i></div></div>`).join('');
+  const left=Math.max(0,S.set.usual-billSum(S.set)),locked=G.filter(q=>q!=='inv'&&lock[q]).reduce((x,q)=>x+D.pct[q],0),max=Math.floor(left*(100-locked)/100/100)*100;
+  const u=$('#g_use');u.hidden=!left||c===now;u.textContent=c>max?`Most your plan can invest is ${$0(max)} a check`:`Try ${$0(c)} a check in my plan`;u.disabled=c>max}
+$('#g_amt').oninput=e=>{G2.amt=+e.target.value;growUI()};$('#g_yrs').oninput=e=>{G2.yrs=+e.target.value;growUI()};
+$('#g_rate').onclick=e=>{const q=e.target.closest('[data-r]');if(q){G2.rate=+q.dataset.r;growUI()}};
+$('#grow').addEventListener('click',e=>{if(!e.target.closest('[data-gedit]'))return;open('Invest each check',amtUI('ea',Math.max(200,G2.amt),G2.amt*100)+`<button class="go" id="ego">Show it</button>`);$('#ego').textContent='Show it';$('#ego').onclick=()=>{G2.amt=Math.max(0,Math.round(cents($('#ea').value)/100));dlg.close();growUI()};amt('ea',()=>{})});
+$('#g_use').onclick=()=>{const left=Math.max(0,D.usual-billSum(D));if(!left)return;setPct('inv',G2.amt*100/left*100,{...D.pct},0.01);tab='plan';draw();scrollTo(0,0);toast('Investing changed in your plan. Tap Keep this plan to save it.')};
+addEventListener('resize',()=>{if(S&&tab==='grow')growUI()});
 
 /* ---- first-run tutorial ---- */
 const TOUR=[['#top>.n','Your money','This matches your bank. Every dollar you have, added up.'],
