@@ -63,7 +63,7 @@ header{display:flex;justify-content:space-between;align-items:center;padding-top
 .gl .tr{display:block;height:30px;border-radius:9px;background:#ffffff26;overflow:hidden}.gl .tr i{display:block;height:100%;border-radius:9px;min-width:12px}
 .hatch{background:repeating-linear-gradient(135deg,#fff 0 2px,#ffffff59 2px 6px)}.dots{background:radial-gradient(#fff 1.4px,transparent 1.6px) 0 0/7px 7px,#ffffff40}
 #psum .n{font-size:44px;display:block;margin:4px 0 12px}#psum .d{color:#fff;background:#ffffff26;border-radius:12px;padding:3px 10px;font-size:15px;margin-left:8px;vertical-align:middle}
-#psum .d:empty{display:none}#psum .sp{background:#ffffff26}
+#psum .d:empty{display:none}.gl2{cursor:pointer;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}#psum .sp{background:#ffffff26}
 main{padding-top:16px!important;padding-bottom:130px!important}
 #home{display:grid;gap:14px}
 .qa{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
@@ -323,10 +323,11 @@ function chart(f){
 const LOCK=on=>`<svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="3" y="8" width="12" height="8" rx="2" ${on?'fill="currentColor"':''}/><path d="${on?'M5.5 8V5.5a3.5 3.5 0 0 1 7 0V8':'M5.5 8V5a3.5 3.5 0 0 1 6.8-1.2'}"/></svg>`;
 function buildPlan(){
   $('#presets').innerHTML=PRE.map(([n],i)=>`<button data-i="${i}">${n}</button>`).join('');
-  $('#sliders').innerHTML=G.map(k=>`<div class="pk"><div class="t"><i style="background:${C[k]}"></i><label for="p_${k}" id="n_${k}"></label><b id="v_${k}"></b><button data-edit="${k}" aria-label="Type an amount"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/></svg></button><button data-lock="${k}" aria-pressed="false"></button></div><input type="range" id="p_${k}" min="0" max="100" step="1" style="--a:${C[k]}"><div class="f"><span id="a_${k}"></span><span class="d" id="d_${k}"></span></div></div>`).join('');
+  $('#sliders').innerHTML=G.map(k=>`<div class="pk"><div class="t"><i style="background:${C[k]}"></i><label for="p_${k}" id="n_${k}"></label><b id="v_${k}"></b><button data-edit="${k}" aria-label="Type an amount"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/></svg></button><button data-lock="${k}" aria-pressed="false"></button></div><input type="range" id="p_${k}" min="0" max="100" step="1" style="--a:${C[k]}"><div class="f"><span id="a_${k}" ${k==='fun'?'':`role="button" tabindex="0" data-goal="${k}" class="gl2"`}></span><span class="d" id="d_${k}"></span></div></div>`).join('');
   let from=null;
   G.forEach(k=>{const r=$('#p_'+k);r.oninput=()=>{if(!from)from={...D.pct};setPct(k,+r.value,from,1);plan()};r.onchange=()=>from=null});
-  $('#sliders').addEventListener('click',e=>{const q=e.target.closest('[data-edit]');if(q)editAmt(q.dataset.edit)});
+  $('#sliders').addEventListener('click',e=>{const q=e.target.closest('[data-edit]');if(q)return editAmt(q.dataset.edit);const g=e.target.closest('[data-goal]');if(g)potUI(g.dataset.goal)});
+  $('#sliders').addEventListener('keydown',e=>{const g=e.target.closest('[data-goal]');if(g&&(e.key==='Enter'||e.key===' ')){e.preventDefault();potUI(g.dataset.goal)}});
   $('#plan').addEventListener('click',e=>{const q=e.target.closest('[data-edit=rate]');if(q)editAmt('rate')});
   $('#p_rate').oninput=e=>{D.pay={...D.pay,rate:Math.round(+e.target.value*100)};D.usual=checkPay(D.pay);plan()};
   $('#presets').onclick=e=>{const q=e.target.closest('[data-i]');if(q){lock={};PRE[q.dataset.i][1].forEach((v,i)=>D.pct[G[i]]=v);plan()}};
@@ -362,7 +363,7 @@ function plan(){
   G.forEach(k=>{const r=$('#p_'+k);r.value=Math.round(D.pct[k]);r.disabled=!!lock[k];fill(r);$('#n_'+k).textContent=nm[k];$('#v_'+k).textContent=`${$0(x[k])} · ${pctTxt(D.pct[k])}`;
     const l=$(`[data-lock=${k}]`);if(l.getAttribute('aria-pressed')!==String(!!lock[k])||!l.firstChild){l.setAttribute('aria-pressed',!!lock[k]);l.innerHTML=LOCK(lock[k]);l.setAttribute('aria-label',(lock[k]?'Unlock ':'Lock ')+nm[k])}
     if(k==='fun'){const v=x.fun-x0.fun;$('#a_fun').textContent=`${$0(x.fun)} a check, ${$0(x.fun*Math.round(364/PER(D)))} a year`;set($('#d_fun'),v?`${v>0?'+':''}${$0(v)} a check`:'',v>0?'up':'down')}
-    else{$('#a_'+k).textContent=B[k]===0?`${$0(D.goals[k])} reached`:B[k]<0?`${$0(D.goals[k])} not reached`:`${$0(D.goals[k])} by ${by(B[k])}`;set($('#d_'+k),...shift(A[k],B[k]))}});
+    else{$('#a_'+k).textContent=(B[k]===0?`Goal ${$0(D.goals[k])} reached`:B[k]<0?`Goal ${$0(D.goals[k])} not reached`:`Goal ${$0(D.goals[k])} by ${by(B[k])}`)+' ✎';set($('#d_'+k),...shift(A[k],B[k]))}});
   const u=$('#p_rate');u.value=D.pay.rate/100;fill(u);$('#p_ratev').textContent='$'+(D.pay.rate/100).toFixed(2)+' an hour';$('#p_ratea').textContent=`${$0(D.usual)} a check, ${D.pay.hours} hours a week`;const rd=D.usual-S.set.usual;set($('#p_rated'),rd?`${rd>0?'+':''}${$0(rd)} a check`:'',rd>0?'up':'down');
   const o=owed(),ds=shift(A.owe,B.owe);$('#billv').textContent=$0(billSum(D));$('#billn').textContent=(o?`${D.oweName} paid back by ${by(B.owe)}${ds[0]?' ('+ds[0]+')':''}. `:'')+'Tap to change.';
   const c=dirty();$('#undo').hidden=!c;$('#ap').style.gridTemplateColumns=c?'':'1fr';$('#keep').disabled=$('#undo').disabled=!c;$('#keep').textContent=c?'Keep this plan':'This is your plan'}
@@ -425,10 +426,12 @@ function potUI(p){
   const mo=per.inv*(364/PER(s))/12,g=Math.pow(1.07,1/12)-1,n=s.years*12,old=mo*((Math.pow(1+g,n)-1)/g)+b.inv*Math.pow(1.07,s.years);
   open(nm[p],`<p class="amt n" style="padding:0">${$0(b[p])}</p>${why?`<p class="note" style="text-align:center">${why}</p>`:`<p>${$0(mo)} a month until you're 65 could become about <b>${$0(Math.round(old/1e5)*1e5)}</b>. You'd have put in ${$0(Math.round(mo*n/1e5)*1e5)} of it.</p><p class="note">Assumes it's invested at 7% a year. That's an example: returns aren't guaranteed, can be negative, and this ignores inflation.</p>`}
     ${p==='fut'?`<div class="chips" id="fc">${['Reliable car','College or trade school','Tools and certs','My own business','Moving out'].map(n=>`<button aria-pressed="${n===s.futName}" style="background:${n===s.futName?'':'var(--s2)'}">${n}</button>`).join('')}</div>`:''}
-    <div id="st"></div>${sl('gl','My goal',s.goals[p]/100,p==='inv'?100:500,Math.max({em:5000,fut:15000,inv:5000}[p],s.goals[p]/100),100,usd,C[p])}
+    <div id="st"></div>${sl('gl','My goal',s.goals[p]/100,p==='inv'?100:500,Math.max({em:5000,fut:15000,inv:5000}[p],s.goals[p]/100),100,usd,C[p])}<div class="two"><input class="fi" id="gt" inputmode="decimal" aria-label="Type a goal amount" value="${s.goals[p]/100}"><button class="alt" id="gs">Save goal</button></div>
     ${p==='inv'?'':`<button class="alt" id="use">${p==='em'?'I had an emergency':'I used some of this'}</button>`}`);
   const st=()=>{const F=facts(S.set).r;$('#st').innerHTML=[...new Set([...steps,S.set.goals[p]])].sort((a,c)=>a-c).map(v=>{const i=F.findIndex(q=>q[p]>=v),skip=p==='em'&&v>S.set.goals.em;return skip?'':`<div class="ln"><span>${$0(v)}${v===S.set.goals[p]?' goal':''}</span><b style="font-weight:500;color:${i===0?C[p]:'inherit'}">${i===0?'Done':i<0?'Not on this plan':mon(when(i))}</b></div>`}).join('')};st();
-  bind('gl',usd,null,v=>{put(q=>q.goals[p]=v*100);st()});
+  bind('gl',usd,v=>{$('#gt').value=v},v=>{put(q=>q.goals[p]=v*100);st()});
+  const saveGoal=()=>{const v=Math.round(cents($('#gt').value)/100)*100;if(v<10000||v>10000000)return toast('Type a goal between $100 and $100,000');put(q=>q.goals[p]=v);const r=$('#gl');r.max=Math.max(+r.max,v/100);r.value=v/100;r.dispatchEvent(new Event('input'));st();toast(`${NAME(S.set)[p]} goal set to ${$0(v)}`)};
+  $('#gs').onclick=saveGoal;$('#gt').onkeydown=e=>{if(e.key==='Enter')saveGoal()};$('#gt').onfocus=e=>e.target.select();
   if(p==='fut')$('#fc').onclick=e=>{const q=e.target.closest('button');if(q){put(z=>z.futName=q.textContent);potUI('fut')}};
   if(p!=='inv')$('#use').onclick=()=>spendUI(p,true)}
 
