@@ -373,7 +373,10 @@ function payUI(){
     $('#pgo').textContent='Add '+$$(a);$('#pgo').disabled=!a};
   $('#pk').onclick=e=>{const q=e.target.closest('button');if(q){press($('#pk'),q);bonus=q===$('#pk').lastChild;$('#hrow').hidden=bonus;up()}};
   $('#ph').oninput=e=>{const h=parseFloat(e.target.value)||0,v=payFor(S.set.pay,h)/100,i=$('#pa');i.value=v;i.dispatchEvent(new Event('input'))};$('#ph').onfocus=e=>e.target.select();
-  $('#pgo').onclick=()=>{const a=cents($('#pa').value);if(!a)return;const x=calc(a),w=x.em+x.fut+x.inv;log(bonus?'in':'pay',bonus?'Bonus money':'Paycheck',a,x,$$(w)+' went to your goals')};
+  $('#pgo').onclick=()=>{const a=cents($('#pa').value);if(!a)return;
+    // a real paycheck replaces the automatic one for the same payday, so it never counts twice
+    let swapped=0;if(!bonus){const t=add(new Date(),0),P=PER(S.set),A=S.log.filter(e=>e.id.startsWith('auto-')&&(g=>g>=(P===7?-4:-10)&&g<=(P===7?2:3))(gap(day(e.d),t)));A.forEach(e=>{S.del[e.id]=1;swapped+=e.a});if(A.length)S.log=S.log.filter(e=>!A.includes(e))}
+    const x=calc(a),w=x.em+x.fut+x.inv;log(bonus?'in':'pay',bonus?'Bonus money':'Paycheck',a,x,swapped?`Replaced the automatic ${$0(swapped)} with your real ${$$(a)}`:$$(w)+' went to your goals')};
   amt('pa',up)}
 
 function spendUI(k='fun',one){
